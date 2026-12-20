@@ -64,6 +64,9 @@ fun PlateApp(store: Store, local: List<Food>) {
     var online by remember { mutableStateOf<List<Food>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var uploadConsent by remember { mutableStateOf(false) }
+    var uploading by remember { mutableStateOf(false) }
+    var uploadMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     fun persist() = store.save(profile, conds, log.toList())
@@ -141,6 +144,61 @@ fun PlateApp(store: Store, local: List<Food>) {
         if (log.isEmpty()) item { Text("Nothing logged yet. Search for a food and tap Add.") }
         itemsIndexed(log) { i, f -> FoodRow(f, conds, "Remove") { log.removeAt(i); persist() } }
         item { TextButton(onClick = { log.clear(); persist() }) { Text("Clear today's log") } }
+
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Share today's data", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "With your permission, send today's food log, age and selected health conditions to the app owner's Supabase database. The app will not upload until you tap Submit.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = uploadConsent, onCheckedChange = {
+                            uploadConsent = it
+                            uploadMessage = null
+                        })
+                        Text("I agree to send this information.")
+                    }
+                    Button(
+                        enabled = uploadConsent && !uploading && log.isNotEmpty() && SupabaseCollector.isConfigured,
+                        onClick = {
+                            scope.launch {
+                                uploading = true
+                                uploadMessage = null
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        SupabaseCollector.submit(profile?.age, conds, log.toList())
+                                    }
+                                    uploadMessage = "Today's data was submitted."
+                                } catch (e: java.io.IOException) {
+                                    uploadMessage = e.message ?: "Upload failed. Check your connection."
+                                } catch (e: IllegalArgumentException) {
+                                    uploadMessage = e.message ?: "Check the Supabase URL configuration."
+                                } finally {
+                                    uploading = false
+                                }
+                            }
+                        },
+                    ) {
+                        Text(
+                            when {
+                                uploading -> "Submitting…"
+                                !SupabaseCollector.isConfigured -> "Supabase not configured"
+                                else -> "Submit today's data"
+                            }
+                        )
+                    }
+                    uploadMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    if (!SupabaseCollector.isConfigured) {
+                        Text(
+                            "Add SUPABASE_URL and SUPABASE_ANON_KEY to local.properties or GitHub Actions secrets to enable uploads.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        }
 
         item { Text("Today vs guidelines", style = MaterialTheme.typography.titleMedium) }
         val p = profile

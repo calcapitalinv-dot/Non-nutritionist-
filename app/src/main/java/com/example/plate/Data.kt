@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.net.URI
 import java.time.LocalDate
 
 /** One serving of a food. Micronutrients are per serving. */
@@ -115,6 +116,47 @@ object OpenFoodFacts {
             )
         }
         return out
+    }
+}
+
+/** Sends an explicitly submitted daily log to the owner's Supabase table. */
+object SupabaseCollector {
+    val isConfigured: Boolean
+        get() = BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()
+
+    fun submit(age: Int?, conditions: Set<Condition>, items: List<Food>) {
+        check(isConfigured) { "Supabase is not configured for this build." }
+        val base = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+        val uri = URI.create(base)
+        require(uri.scheme.equals("https", ignoreCase = true) && uri.host != null &&
+            uri.userInfo == null && uri.query == null && uri.fragment == null) {
+            "Supabase URL must be a valid HTTPS project URL."
+        }
+
+        val payload = JSONObject().apply {
+            put("consent", true)
+            put("age", age ?: JSONObject.NULL)
+            put("conditions", JSONArray(conditions.map { it.name }))
+            put("food_log", JSONArray().apply { items.forEach { put(it.toJson()) } })
+        }
+        val connection = URL("$base/rest/v1/app_submissions").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.doOutput = true
+            connection.setRequestProperty("apikey", BuildConfig.SUPABASE_ANON_KEY)
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Prefer", "return=minimal")
+            connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(payload.toString()) }
+            if (connection.responseCode !in 200..299) {
+                throw java.io.IOException(
+                    "Supabase rejected the upload (HTTP ${connection.responseCode}). Check the table and insert policy."
+                )
+            }
+        } finally {
+            connection.disconnect()
+        }
     }
 }
 

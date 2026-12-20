@@ -21,6 +21,50 @@ Plate is a native Android nutrition tracker built with Kotlin and Jetpack Compos
 
 No API key is required for Open Food Facts search. Internet access is required for online search.
 
+## Optional Supabase data collection
+
+The app only submits data after the user checks the consent box and taps **Submit today's data**.
+It sends the age, selected health conditions and today's food log to `app_submissions`. Users have
+no read access through the app; view submitted rows in your Supabase dashboard while signed in as
+the project owner. The table stores sensitive health-related information, so collect it only with
+clear user consent.
+
+In Supabase, create the `app_submissions` table in **SQL Editor** with:
+
+```sql
+create table if not exists public.app_submissions (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  age integer check (age is null or age between 19 and 100),
+  conditions text[] not null default '{}',
+  food_log jsonb not null default '[]'::jsonb
+);
+
+alter table public.app_submissions
+  add column if not exists consent boolean not null default false;
+
+alter table public.app_submissions enable row level security;
+
+drop policy if exists "App users can submit with consent" on public.app_submissions;
+create policy "App users can submit with consent"
+on public.app_submissions
+for insert
+to anon, authenticated
+with check (consent = true);
+```
+
+Do not add a `SELECT` policy for app users. Configure the Supabase project URL and **publishable
+key** (or legacy anon key) for local builds in the repository's ignored `local.properties`:
+
+```properties
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=your-public-anon-or-publishable-key
+```
+
+For GitHub Actions APK builds, add repository **Actions secrets** named `SUPABASE_URL` and
+`SUPABASE_ANON_KEY`. Never use a Supabase `service_role` or secret key in the Android app. Public
+submissions can be spammed; add server-side validation and abuse protection before a public launch.
+
 ## Build an APK with GitHub Actions
 
 Push the repository to GitHub or run the **Build APK** workflow from the Actions tab. Download the
