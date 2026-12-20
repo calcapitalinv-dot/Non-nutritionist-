@@ -140,7 +140,7 @@ fun PlateApp(store: Store, local: List<Food>) {
         item { Text("Today's log", style = MaterialTheme.typography.titleMedium) }
         if (log.isEmpty()) item { Text("Nothing logged yet. Search for a food and tap Add.") }
         itemsIndexed(log) { i, f -> FoodRow(f, conds, "Remove") { log.removeAt(i); persist() } }
-        item { TextButton(onClick = { log.clear(); persist() }) { Text("Start a new day") } }
+        item { TextButton(onClick = { log.clear(); persist() }) { Text("Clear today's log") } }
 
         item { Text("Today vs guidelines", style = MaterialTheme.typography.titleMedium) }
         val p = profile

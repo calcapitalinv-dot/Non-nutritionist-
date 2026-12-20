@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.time.LocalDate
 
 /** One serving of a food. Micronutrients are per serving. */
 data class Food(
@@ -78,7 +79,9 @@ object FoodRepository {
  */
 object OpenFoodFacts {
     fun search(query: String): List<Food> {
-        val q = URLEncoder.encode(query, "UTF-8")
+        val terms = query.trim()
+        if (terms.isEmpty()) return emptyList()
+        val q = URLEncoder.encode(terms, "UTF-8")
         val url = URL(
             "https://world.openfoodfacts.org/cgi/search.pl?search_terms=$q" +
                 "&search_simple=1&action=process&json=1&page_size=10&fields=product_name,nutriments"
@@ -87,6 +90,10 @@ object OpenFoodFacts {
         conn.setRequestProperty("User-Agent", "Plate/0.1 (Android nutrition tracker)")
         conn.connectTimeout = 10_000
         conn.readTimeout = 10_000
+        if (conn.responseCode !in 200..299) {
+            conn.disconnect()
+            throw java.io.IOException("Open Food Facts returned HTTP ${conn.responseCode}")
+        }
         val text = conn.inputStream.bufferedReader().use { it.readText() }
         val products = JSONObject(text).optJSONArray("products") ?: return emptyList()
         val out = mutableListOf<Food>()
@@ -114,6 +121,7 @@ object OpenFoodFacts {
 /** Saves profile, conditions and today's log on the device. */
 class Store(ctx: Context) {
     private val sp = ctx.getSharedPreferences("plate", Context.MODE_PRIVATE)
+    private val today get() = LocalDate.now().toString()
 
     val profile: Profile?
         get() = sp.getString("profile", null)?.let { s ->
@@ -126,10 +134,13 @@ class Store(ctx: Context) {
             .mapNotNull { runCatching { Condition.valueOf(it) }.getOrNull() }.toSet()
 
     val log: List<Food>
-        get() = sp.getString("log", null)?.let { s ->
-            val a = JSONArray(s)
-            List(a.length()) { Food.fromJson(a.getJSONObject(it)) }
-        } ?: emptyList()
+        get() {
+            if (sp.getString("log_date", null) != today) return emptyList()
+            return sp.getString("log", null)?.let { s ->
+                val a = JSONArray(s)
+                List(a.length()) { Food.fromJson(a.getJSONObject(it)) }
+            } ?: emptyList()
+        }
 
     fun save(p: Profile?, c: Set<Condition>, items: List<Food>) {
         val editor = sp.edit()
@@ -141,6 +152,7 @@ class Store(ctx: Context) {
             )
         }
         editor.putStringSet("conds", c.map { it.name }.toSet())
+        editor.putString("log_date", today)
         val arr = JSONArray()
         items.forEach { arr.put(it.toJson()) }
         editor.putString("log", arr.toString())

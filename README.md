@@ -1,26 +1,40 @@
-# Plate (Android, Kotlin + Jetpack Compose)
+# Plate
 
-Food and nutrition tracker. Native version of the Plate web prototype.
+Plate is a native Android nutrition tracker built with Kotlin and Jetpack Compose.
 
-## Open and run
-1. Install Android Studio (Koala or newer).
-2. File > Open, choose this folder, and let Gradle sync (it creates the wrapper).
-3. Run on a phone or emulator (Android 8.0 / API 26 or newer).
+## Features
 
-## What is in it
-- `assets/foods.json`: 70 common and Kenyan foods with calories, macros, fibre, iron,
-  calcium, vitamin A, vitamin C, potassium, sodium and sugars per serving (approximate).
-- `Nutrition.kt`: BMI, energy need, RDA/AI and WHO targets, condition-based flags and targets.
-- `Data.kt`: models, local storage, and Open Food Facts online search (per 100 g).
-- `MainActivity.kt`: the Compose screen.
+- Search 70+ built-in common and Kenyan foods
+- Search packaged foods through Open Food Facts
+- Log foods for the current day
+- Persist the profile, conditions and today's log on the device
+- Estimate BMI, daily energy needs and nutrient targets
+- Flag foods based on selected health conditions
+- Compare today's intake with approximate nutrient guidelines
 
-## Not done yet
-- Not compiled or tested here. Expect to fix small build errors on first sync.
-- USDA FoodData Central search needs a free API key; Open Food Facts needs none.
-- Barcode scanning, a proper app icon, a Room database, history across days, and tests.
-- Sodium and sugar values for local foods are estimates; Open Food Facts values vary by product.
+## Run with Android Studio
 
-## Build an APK without Android Studio
-1. Create a GitHub repository and upload the contents of this folder (including the hidden `.github` folder) to the `main` branch.
-2. Open the repository's Actions tab. The "Build APK" workflow runs on each push (or press Run workflow).
-3. When it finishes, open the run and download the `plate-debug-apk` artifact, unzip it, and install `app-debug.apk` on your phone (allow installs from unknown apps).
+1. Install Android Studio and the Android 14 (API 34) SDK.
+2. Open this repository folder.
+3. Let Gradle sync.
+4. Run the `app` configuration on an Android 8.0 (API 26+) phone or emulator.
+
+No API key is required for Open Food Facts search. Internet access is required for online search.
+
+## Build an APK with GitHub Actions
+
+Push the repository to GitHub or run the **Build APK** workflow from the Actions tab. Download the
+`plate-debug-apk` artifact and install `app-debug.apk` on an Android phone.
+
+## Project structure
+
+- `app/src/main/java/com/example/plate/` - Compose UI and Kotlin models
+- `app/src/main/assets/foods.json` - built-in food database
+- `app/src/main/res/` - app resources and launcher icon
+- `.github/workflows/build-apk.yml` - debug APK build workflow
+
+## Nutrition and privacy
+
+Nutrition values are approximate. Targets are general screening information for adults and are not
+medical advice. The app stores profile and food-log data locally with Android SharedPreferences.
+Online food searches are sent to Open Food Facts.
