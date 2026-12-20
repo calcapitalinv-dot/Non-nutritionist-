@@ -1,0 +1,251 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.example.plate
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val store = Store(this)
+        val local = FoodRepository.loadLocal(this)
+        setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { PlateApp(store, local) } } }
+    }
+}
+
+private fun Double.fmt(): String = (kotlin.math.round(this * 10) / 10).toString()
+
+@Composable
+fun PlateApp(store: Store, local: List<Food>) {
+    var profile by remember { mutableStateOf(store.profile) }
+    var conds by remember { mutableStateOf(store.conditions) }
+    val log = remember { mutableStateListOf<Food>().apply { addAll(store.log) } }
+    var goal by remember { mutableStateOf(store.profile?.let { Nutrition.energyNeed(it) } ?: 2000) }
+    var query by remember { mutableStateOf("") }
+    var online by remember { mutableStateOf<List<Food>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun persist() = store.save(profile, conds, log.toList())
+
+    val words = query.lowercase().split(" ").filter { it.isNotBlank() }
+    val results = if (words.isEmpty()) emptyList()
+    else local.filter { f -> words.all { f.name.lowercase().contains(it) } }.take(6)
+    val totals = Nutrition.totals(log)
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { Text("Plate", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 24.dp)) }
+
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("${totals.kcal.roundToInt()} kcal eaten", style = MaterialTheme.typography.headlineMedium)
+                    Text("Goal $goal kcal. Protein ${totals.protein.fmt()} g, carbs ${totals.carbs.fmt()} g, fat ${totals.fat.fmt()} g.")
+                }
+            }
+        }
+
+        item { ProfileCard(profile) { p -> profile = p; goal = Nutrition.energyNeed(p); persist() } }
+
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Health conditions", style = MaterialTheme.typography.titleMedium)
+                    Text("Foods that don't suit your choices are flagged. General guidance, not medical advice. Your doctor's or dietitian's plan comes first.", style = MaterialTheme.typography.bodySmall)
+                    Condition.values().forEach { c ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = c in conds, onCheckedChange = { on -> conds = if (on) conds + c else conds - c; persist() })
+                            Text(c.label)
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Search foods", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it; online = emptyList() },
+                    label = { Text("e.g. ugali, salmon, yogurt") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        items(results) { f -> FoodRow(f, conds, "Add") { log.add(f); persist() } }
+        if (query.isNotBlank()) {
+            item {
+                Button(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true; error = null
+                            try {
+                                online = withContext(Dispatchers.IO) { OpenFoodFacts.search(query) }
+                            } catch (e: Exception) {
+                                error = "Could not reach Open Food Facts. Check your connection."
+                            }
+                            busy = false
+                        }
+                    },
+                ) { Text(if (busy) "Searching…" else "Search online (Open Food Facts)") }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+            items(online) { f -> FoodRow(f, conds, "Add") { log.add(f); persist() } }
+        }
+
+        item { Text("Today's log", style = MaterialTheme.typography.titleMedium) }
+        if (log.isEmpty()) item { Text("Nothing logged yet. Search for a food and tap Add.") }
+        itemsIndexed(log) { i, f -> FoodRow(f, conds, "Remove") { log.removeAt(i); persist() } }
+        item { TextButton(onClick = { log.clear(); persist() }) { Text("Start a new day") } }
+
+        item { Text("Today vs guidelines", style = MaterialTheme.typography.titleMedium) }
+        val p = profile
+        if (p == null) {
+            item { Text("Save your profile above to compare today's food with RDA-based targets.") }
+        } else {
+            val flagged = log.count { Nutrition.flags(it, conds).isNotEmpty() }
+            if (conds.isNotEmpty() && log.isNotEmpty()) item { Text("$flagged of ${log.size} logged foods flagged.") }
+            items(Nutrition.targets(p, goal, conds, totals)) { t -> TargetRow(t) }
+        }
+        item {
+            Text(
+                "Values are approximate. Targets are for healthy adults 19–50 who are not pregnant or breastfeeding. Not medical advice.",
+                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 32.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun ProfileCard(profile: Profile?, onSave: (Profile) -> Unit) {
+    var male by remember { mutableStateOf(profile?.male ?: true) }
+    var age by remember { mutableStateOf(profile?.age?.toString() ?: "") }
+    var wt by remember { mutableStateOf(profile?.weightKg?.toString() ?: "") }
+    var ht by remember { mutableStateOf(profile?.heightCm?.toString() ?: "") }
+    var act by remember { mutableStateOf(profile?.activity ?: 1.2) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val levels = listOf(1.2 to "Mostly sitting", 1.375 to "Light activity", 1.55 to "Moderate activity", 1.725 to "Heavy activity")
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Your profile", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = male, onClick = { male = true }, label = { Text("Male") })
+                FilterChip(selected = !male, onClick = { male = false }, label = { Text("Female") })
+            }
+            NumberField("Age", age) { age = it }
+            NumberField("Weight (kg)", wt) { wt = it }
+            NumberField("Height (cm)", ht) { ht = it }
+            levels.forEach { (value, label) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = act == value, onClick = { act = value })
+                    Text(label)
+                }
+            }
+            Button(onClick = {
+                val a = age.toIntOrNull(); val w = wt.toDoubleOrNull(); val h = ht.toDoubleOrNull()
+                if (a == null || w == null || h == null || a !in 19..100 || w !in 20.0..300.0 || h !in 100.0..230.0) {
+                    message = "Enter an age of 19 or over, weight in kg (20–300) and height in cm (100–230)."
+                } else {
+                    message = null
+                    onSave(Profile(male, a, w, h, act))
+                }
+            }) { Text("Save profile and calculate") }
+            message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (profile != null) {
+                val b = Nutrition.bmi(profile)
+                val (lo, hi) = Nutrition.healthyRangeKg(profile)
+                Text("BMI ${b.fmt()}: ${Nutrition.category(b)}", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Healthy range for your height: ${lo.fmt()}–${hi.fmt()} kg. Estimated daily energy need: ${Nutrition.energyNeed(profile)} kcal. BMI is a screening number and ignores muscle, age and body shape.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun NumberField(label: String, value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+fun FoodRow(food: Food, conds: Set<Condition>, action: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(food.name)
+            Text(
+                "${food.serving}: ${food.kcal.roundToInt()} kcal, P ${food.protein.fmt()}, C ${food.carbs.fmt()}, F ${food.fat.fmt()}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Nutrition.flags(food, conds).forEach {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+        }
+        TextButton(onClick = onClick) { Text(action) }
+    }
+}
+
+@Composable
+fun TargetRow(t: Target) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("${t.label}: ${t.value.roundToInt()} ${t.unit}")
+            Text(
+                if (t.hi != null) "${t.lo.roundToInt()}–${t.hi.roundToInt()} ${t.unit}" else "at least ${t.lo.roundToInt()} ${t.unit}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        LinearProgressIndicator(progress = { t.progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+        Text("${t.status}. ${t.note}", style = MaterialTheme.typography.bodySmall)
+    }
+}
