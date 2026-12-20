@@ -53,17 +53,17 @@ to anon, authenticated
 with check (consent = true);
 ```
 
-Do not add a `SELECT` policy for app users. Configure the Supabase project URL and **publishable
-key** (or legacy anon key) for local builds in the repository's ignored `local.properties`:
+Do not add a `SELECT` policy for app users. The project URL is configured as
+`https://eusvjhxxpopsgrmjjuya.supabase.co`. Add your **publishable key** (or legacy anon key) for
+local builds in the repository's ignored `local.properties`:
 
 ```properties
-SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_ANON_KEY=your-public-anon-or-publishable-key
 ```
 
-For GitHub Actions APK builds, add repository **Actions secrets** named `SUPABASE_URL` and
-`SUPABASE_ANON_KEY`. Never use a Supabase `service_role` or secret key in the Android app. Public
-submissions can be spammed; add server-side validation and abuse protection before a public launch.
+For GitHub Actions APK builds, add a repository **Actions secret** named `SUPABASE_ANON_KEY`.
+Never use a Supabase `service_role` or secret key in the Android app. Public submissions can be
+spammed; add server-side validation and abuse protection before a public launch.
 
 ## Build an APK with GitHub Actions
 

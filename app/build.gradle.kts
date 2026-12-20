@@ -6,14 +6,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val defaultSupabaseUrl = "https://eusvjhxxpopsgrmjjuya.supabase.co"
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
 }
 fun setting(name: String): String =
-    providers.gradleProperty(name).orNull
-        ?: providers.environmentVariable(name).orNull
-        ?: localProperties.getProperty(name)
-        ?: ""
+    providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }
+        ?: providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+        ?: localProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+        ?: if (name == "SUPABASE_URL") defaultSupabaseUrl else ""
 fun buildConfigString(value: String): String =
     "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
