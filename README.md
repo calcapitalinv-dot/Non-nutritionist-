@@ -10,7 +10,8 @@ Plate is a native Android nutrition tracker built with Kotlin and Jetpack Compos
 - Persist the profile, conditions and today's log on the device
 - Estimate BMI, daily energy needs and nutrient targets
 - Calculate under-five WHO weight-for-length/height, height-for-age and weight-for-age Z-scores
-- Flag foods based on selected health conditions
+- Browse common disorders from searchable dropdowns, with links to Wikipedia references
+- Flag foods for the health conditions with supported nutrition rules
 - Compare today's intake with approximate nutrient guidelines
 - Search and select a partial, head-to-toe reference list of clinical signs
 - Save clinical-sign assessment sessions on the device
@@ -46,6 +47,17 @@ The reference tables are sourced from the World Health Organization's
 [Anthro repository](https://github.com/WorldHealthOrganization/anthro/tree/master/data-raw/growthstandards),
 which identifies them as WHO Child Growth Standards. Child measurements are used only in the
 calculator and are not saved or sent to Supabase. Z-scores are screening references, not diagnoses.
+
+## Disorder reference and health-condition selectors
+
+The health-conditions and clinical-sign screens provide searchable dropdowns for a curated list of
+common disorders. Each entry links to its Wikipedia article for general information; opening a link
+requires an internet connection. The app does not download or reproduce article text. In the
+health-conditions selector, the existing rules for diabetes/prediabetes, high blood pressure,
+heart disease/high cholesterol, chronic kidney disease, iron-deficiency anaemia, osteoporosis and
+overweight/obesity affect food alerts and targets. Other entries are saved as health context but do
+not trigger disease-specific nutrition advice. The clinical-sign selector is an encyclopedia
+reference only and does not associate a selected disorder with signs or make a diagnosis.
 
 ## Optional Supabase data collection
 

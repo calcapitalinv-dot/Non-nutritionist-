@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,6 +20,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.plate.data.SignsViewModel
@@ -103,17 +107,9 @@ fun PlateApp(store: Store, local: List<Food>, signsViewModel: SignsViewModel) {
         item { ProfileCard(profile) { p -> profile = p; goal = Nutrition.energyNeed(p); persist() } }
 
         item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Health conditions", style = MaterialTheme.typography.titleMedium)
-                    Text("Foods that don't suit your choices are flagged. General guidance, not medical advice. Your doctor's or dietitian's plan comes first.", style = MaterialTheme.typography.bodySmall)
-                    Condition.values().forEach { c ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = c in conds, onCheckedChange = { on -> conds = if (on) conds + c else conds - c; persist() })
-                            Text(c.label)
-                        }
-                    }
-                }
+            HealthConditionsCard(conds) { condition ->
+                conds = if (condition in conds) conds - condition else conds + condition
+                persist()
             }
         }
 
@@ -230,6 +226,118 @@ fun PlateApp(store: Store, local: List<Food>, signsViewModel: SignsViewModel) {
 }
 
 @Composable
+private fun HealthConditionsCard(
+    conditions: Set<Condition>,
+    onToggle: (Condition) -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+    var articleCondition by remember { mutableStateOf<Condition?>(null) }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Health conditions", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Search this non-exhaustive list and choose any conditions that apply. Only conditions marked with food guidance affect this app's alerts and targets. Your care team's advice comes first.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            DisorderDropdown(
+                label = "Search health conditions",
+                multiSelect = true,
+                selectedConditions = conditions,
+                onSelect = { condition ->
+                    articleCondition = condition
+                    onToggle(condition)
+                },
+            )
+            Text("${conditions.size} condition(s) selected", style = MaterialTheme.typography.bodySmall)
+            if (conditions.isNotEmpty()) {
+                Text(
+                    conditions.sortedBy { it.label }.joinToString { it.label },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            articleCondition?.let { condition ->
+                TextButton(onClick = { uriHandler.openUri(condition.wikipediaUrl) }) {
+                    Text("Read about ${condition.label} on Wikipedia")
+                }
+            }
+            Text(
+                "The catalog is informational. Conditions marked “Reference only” do not have a disease-specific food rule in this app.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DisorderDropdown(
+    label: String,
+    multiSelect: Boolean,
+    selectedConditions: Set<Condition> = emptySet(),
+    onSelect: (Condition) -> Unit,
+) {
+    var search by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+    val matches = Condition.values()
+        .filter { it.label.contains(search.trim(), ignoreCase = true) }
+        .sortedBy { it.label }
+
+    Column {
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it; expanded = true },
+            label = { Text(label) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        TextButton(onClick = { expanded = !expanded }) {
+            Text(if (expanded) "Close disorder list" else "Browse disorders")
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 320.dp),
+        ) {
+            matches.forEach { condition ->
+                DropdownMenuItem(
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (multiSelect) {
+                                Checkbox(
+                                    checked = condition in selectedConditions,
+                                    onCheckedChange = null,
+                                )
+                            }
+                            Column {
+                                Text(condition.label)
+                                Text(
+                                    if (condition.hasNutritionRules) "Food guidance enabled"
+                                    else "Reference only",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    },
+                    onClick = {
+                        onSelect(condition)
+                        if (!multiSelect) {
+                            search = ""
+                            expanded = false
+                        }
+                    },
+                )
+            }
+            if (matches.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("No matching disorders") },
+                    onClick = { expanded = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ClinicalSignsCard(viewModel: SignsViewModel) {
     val query by viewModel.query.collectAsState()
     val results by viewModel.results.collectAsState()
@@ -237,10 +345,27 @@ private fun ClinicalSignsCard(viewModel: SignsViewModel) {
     val pickedSigns by viewModel.pickedSigns.collectAsState()
     val likelyDeficiencies by viewModel.likelyDeficiencies.collectAsState()
     val history by viewModel.history.collectAsState()
+    val uriHandler = LocalUriHandler.current
+    var selectedDisorder by remember { mutableStateOf<Condition?>(null) }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Clinical signs (15 body areas)", style = MaterialTheme.typography.titleMedium)
+            Text("Browse a disorder reference", style = MaterialTheme.typography.titleSmall)
+            DisorderDropdown(
+                label = "Search disorders",
+                multiSelect = false,
+                onSelect = { selectedDisorder = it },
+            )
+            selectedDisorder?.let { condition ->
+                Text(
+                    "${condition.label}: encyclopedia information only; this selection is not matched to signs or used to infer a diagnosis.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = { uriHandler.openUri(condition.wikipediaUrl) }) {
+                    Text("Open ${condition.label} on Wikipedia")
+                }
+            }
             Text(
                 "Search signs or nutrient names, then select signs for a local assessment. These signs can have many causes and do not diagnose a deficiency. Seek assessment from a qualified health professional.",
                 style = MaterialTheme.typography.bodySmall,

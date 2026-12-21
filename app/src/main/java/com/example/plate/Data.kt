@@ -1,6 +1,7 @@
 package com.example.plate
 
 import android.content.Context
+import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -47,14 +48,59 @@ data class Food(
     }
 }
 
-enum class Condition(val label: String) {
-    DIABETES("Type 2 diabetes or prediabetes"),
-    HYPERTENSION("High blood pressure"),
-    HEART("High cholesterol or heart disease"),
-    KIDNEY("Chronic kidney disease"),
-    ANAEMIA("Iron-deficiency anaemia"),
-    OSTEOPOROSIS("Osteoporosis"),
-    OBESITY("Overweight or obesity"),
+enum class Condition(
+    val label: String,
+    val wikipediaTitle: String = label,
+    val hasNutritionRules: Boolean = false,
+) {
+    DIABETES("Type 2 diabetes or prediabetes", "Type 2 diabetes", true),
+    HYPERTENSION("High blood pressure", "Hypertension", true),
+    HEART("High cholesterol or heart disease", "Cardiovascular disease", true),
+    KIDNEY("Chronic kidney disease", "Chronic kidney disease", true),
+    ANAEMIA("Iron-deficiency anaemia", "Iron-deficiency anemia", true),
+    OSTEOPOROSIS("Osteoporosis", "Osteoporosis", true),
+    OBESITY("Overweight or obesity", "Obesity", true),
+    ASTHMA("Asthma"),
+    CANCER("Cancer"),
+    CELIAC("Coeliac disease", "Celiac disease"),
+    CIRRHOSIS("Liver cirrhosis", "Cirrhosis"),
+    COPD("Chronic obstructive pulmonary disease"),
+    CROHNS("Crohn's disease"),
+    DEPRESSION("Depression"),
+    DIARRHEA("Chronic diarrhoea", "Diarrhea"),
+    DIVERTICULAR_DISEASE("Diverticular disease"),
+    EPILEPSY("Epilepsy"),
+    FOOD_ALLERGY("Food allergy"),
+    GALLSTONES("Gallstones", "Gallstone"),
+    GERD("Gastro-oesophageal reflux disease", "Gastroesophageal reflux disease"),
+    GOUT("Gout"),
+    HEART_FAILURE("Heart failure"),
+    HIV("HIV/AIDS", "HIV/AIDS"),
+    HYPERTHYROIDISM("Hyperthyroidism"),
+    HYPOTHYROIDISM("Hypothyroidism"),
+    INFLAMMATORY_BOWEL_DISEASE("Inflammatory bowel disease"),
+    IRRITABLE_BOWEL_SYNDROME("Irritable bowel syndrome"),
+    LACTOSE_INTOLERANCE("Lactose intolerance"),
+    LUPUS("Systemic lupus erythematosus", "Systemic lupus erythematosus"),
+    MIGRAINE("Migraine"),
+    MULTIPLE_SCLEROSIS("Multiple sclerosis"),
+    PANCREATITIS("Chronic pancreatitis"),
+    PARKINSONS("Parkinson's disease", "Parkinson's disease"),
+    PEPTIC_ULCER("Peptic ulcer disease"),
+    PREGNANCY("Pregnancy"),
+    RHEUMATOID_ARTHRITIS("Rheumatoid arthritis"),
+    SICKLE_CELL_DISEASE("Sickle cell disease"),
+    SLEEP_APNEA("Sleep apnoea", "Sleep apnea"),
+    STROKE("Stroke"),
+    THALASSEMIA("Thalassaemia", "Thalassemia"),
+    TUBERCULOSIS("Tuberculosis"),
+    ULCERATIVE_COLITIS("Ulcerative colitis"),
+    URINARY_STONES("Kidney stones", "Kidney stone"),
+    VITAMIN_DEFICIENCY("Vitamin deficiency"),
+    ;
+
+    val wikipediaUrl: String
+        get() = "https://en.wikipedia.org/wiki/${Uri.encode(wikipediaTitle.replace(' ', '_'))}"
 }
 
 data class Profile(
