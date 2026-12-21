@@ -24,9 +24,10 @@ No API key is required for Open Food Facts search. Internet access is required f
 ## Optional Supabase data collection
 
 The app only submits data after the user checks the consent box and taps **Submit today's data**.
-It sends the age, selected health conditions and today's food log to `app_submissions`. Users have
-no read access through the app; view submitted rows in your Supabase dashboard while signed in as
-the project owner. The table stores sensitive health-related information, so collect it only with
+It sends categorical and numeric profile details, selected health conditions, each logged food's
+nutrients, daily nutrient totals, and guideline comparisons to `app_submissions`. Users have no
+read access through the app; view submitted rows in your Supabase dashboard while signed in as the
+project owner. The table stores sensitive health-related information, so collect it only with
 clear user consent.
 
 In Supabase, create the `app_submissions` table in **SQL Editor** with:
@@ -37,11 +38,20 @@ create table if not exists public.app_submissions (
   created_at timestamptz not null default now(),
   age integer check (age is null or age between 19 and 100),
   conditions text[] not null default '{}',
+  profile jsonb,
+  daily_totals jsonb not null default '{}'::jsonb,
+  targets jsonb not null default '[]'::jsonb,
   food_log jsonb not null default '[]'::jsonb
 );
 
 alter table public.app_submissions
-  add column if not exists consent boolean not null default false;
+  add column if not exists consent boolean not null default false,
+  add column if not exists age integer,
+  add column if not exists conditions text[] not null default '{}',
+  add column if not exists profile jsonb,
+  add column if not exists daily_totals jsonb not null default '{}'::jsonb,
+  add column if not exists targets jsonb not null default '[]'::jsonb,
+  add column if not exists food_log jsonb not null default '[]'::jsonb;
 
 alter table public.app_submissions enable row level security;
 

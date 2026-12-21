@@ -150,7 +150,7 @@ fun PlateApp(store: Store, local: List<Food>) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Share today's data", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "With your permission, send today's food log, age and selected health conditions to the app owner's Supabase database. The app will not upload until you tap Submit.",
+                        "With your permission, send your profile, selected health conditions, today's food log, nutrient totals and guideline comparisons to the app owner's Supabase database. The app will not upload until you tap Submit.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -168,7 +168,7 @@ fun PlateApp(store: Store, local: List<Food>) {
                                 uploadMessage = null
                                 try {
                                     withContext(Dispatchers.IO) {
-                                        SupabaseCollector.submit(profile?.age, conds, log.toList())
+                                        SupabaseCollector.submit(profile, goal, conds, log.toList())
                                     }
                                     uploadMessage = "Today's data was submitted."
                                 } catch (e: java.io.IOException) {
@@ -192,7 +192,7 @@ fun PlateApp(store: Store, local: List<Food>) {
                     uploadMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     if (!SupabaseCollector.isConfigured) {
                         Text(
-                            "Add SUPABASE_URL and SUPABASE_ANON_KEY to local.properties or GitHub Actions secrets to enable uploads.",
+                            "Add SUPABASE_ANON_KEY to local.properties or GitHub Actions secrets to enable uploads.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }

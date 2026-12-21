@@ -124,7 +124,7 @@ object SupabaseCollector {
     val isConfigured: Boolean
         get() = BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()
 
-    fun submit(age: Int?, conditions: Set<Condition>, items: List<Food>) {
+    fun submit(profile: Profile?, goalKcal: Int, conditions: Set<Condition>, items: List<Food>) {
         check(isConfigured) { "Supabase is not configured for this build." }
         val base = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
         val uri = URI.create(base)
@@ -133,10 +133,73 @@ object SupabaseCollector {
             "Supabase URL must be a valid HTTPS project URL."
         }
 
+        val totals = Nutrition.totals(items)
+        val profileJson = profile?.let { p ->
+            val bmi = Nutrition.bmi(p)
+            val (healthyMinKg, healthyMaxKg) = Nutrition.healthyRangeKg(p)
+            JSONObject().apply {
+                put("sex", if (p.male) "Male" else "Female")
+                put("age", p.age)
+                put("weight_kg", p.weightKg)
+                put("height_cm", p.heightCm)
+                put("activity_factor", p.activity)
+                put(
+                    "activity_level",
+                    when (p.activity) {
+                        1.2 -> "Mostly sitting"
+                        1.375 -> "Light activity"
+                        1.55 -> "Moderate activity"
+                        1.725 -> "Heavy activity"
+                        else -> "Other"
+                    },
+                )
+                put("bmi", bmi)
+                put("bmi_category", Nutrition.category(bmi))
+                put("healthy_weight_min_kg", healthyMinKg)
+                put("healthy_weight_max_kg", healthyMaxKg)
+                put("estimated_energy_need_kcal", Nutrition.energyNeed(p))
+            }
+        } ?: JSONObject.NULL
+
+        val dailyTotals = JSONObject().apply {
+            put("goal_kcal", goalKcal)
+            put("kcal", totals.kcal)
+            put("protein_g", totals.protein)
+            put("carbs_g", totals.carbs)
+            put("fat_g", totals.fat)
+            put("fibre_g", totals.fibre)
+            put("iron_mg", totals.iron)
+            put("calcium_mg", totals.calcium)
+            put("vitamin_a_ug", totals.vitaminA)
+            put("vitamin_c_mg", totals.vitaminC)
+            put("potassium_mg", totals.potassium)
+            put("sodium_mg", totals.sodium)
+            put("sugars_g", totals.sugars)
+        }
+        val targets = JSONArray().apply {
+            profile?.let { p ->
+                Nutrition.targets(p, goalKcal, conditions, totals).forEach { target ->
+                    put(JSONObject().apply {
+                        put("label", target.label)
+                        put("value", target.value)
+                        put("minimum", target.lo)
+                        put("maximum", target.hi ?: JSONObject.NULL)
+                        put("unit", target.unit)
+                        put("status", target.status)
+                        put("progress", target.progress.toDouble())
+                        put("note", target.note)
+                    })
+                }
+            }
+        }
+
         val payload = JSONObject().apply {
             put("consent", true)
-            put("age", age ?: JSONObject.NULL)
-            put("conditions", JSONArray(conditions.map { it.name }))
+            put("age", profile?.age ?: JSONObject.NULL)
+            put("conditions", JSONArray(conditions.map { it.label }))
+            put("profile", profileJson)
+            put("daily_totals", dailyTotals)
+            put("targets", targets)
             put("food_log", JSONArray().apply { items.forEach { put(it.toJson()) } })
         }
         val connection = URL("$base/rest/v1/app_submissions").openConnection() as HttpURLConnection
