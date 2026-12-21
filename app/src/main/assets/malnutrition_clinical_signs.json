@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "title": "Clinical signs of malnutrition (head to toe) — partial dataset",
+  "deficiencies": [
+    {"id":"protein_energy","name":"Protein-energy malnutrition","type":"syndrome"},
+    {"id":"marasmus","name":"Marasmus","type":"syndrome"},
+    {"id":"kwashiorkor","name":"Kwashiorkor","type":"syndrome"},
+    {"id":"anemia","name":"Anemia","type":"condition"},
+    {"id":"iron","name":"Iron deficiency","type":"mineral"},
+    {"id":"zinc","name":"Zinc deficiency","type":"mineral"},
+    {"id":"copper","name":"Copper deficiency","type":"mineral"},
+    {"id":"iodine","name":"Iodine deficiency","type":"mineral"},
+    {"id":"calcium","name":"Calcium deficiency","type":"mineral"},
+    {"id":"vit_a","name":"Vitamin A deficiency","type":"vitamin"},
+    {"id":"vit_c","name":"Vitamin C deficiency","type":"vitamin"},
+    {"id":"vit_d","name":"Vitamin D deficiency","type":"vitamin"},
+    {"id":"vit_k","name":"Vitamin K deficiency","type":"vitamin"},
+    {"id":"thiamine","name":"Thiamine (B1) deficiency","type":"vitamin"},
+    {"id":"riboflavin","name":"Riboflavin (B2) deficiency","type":"vitamin"},
+    {"id":"niacin","name":"Niacin (B3) deficiency","type":"vitamin"},
+    {"id":"b6","name":"Vitamin B6 deficiency","type":"vitamin"},
+    {"id":"b12","name":"Vitamin B12 deficiency","type":"vitamin"},
+    {"id":"folate","name":"Folate deficiency","type":"vitamin"},
+    {"id":"efa","name":"Essential fatty acid deficiency","type":"nutrient"},
+    {"id":"fluoride_excess","name":"Excess fluoride","type":"excess"},
+    {"id":"sugar_excess","name":"Excess sugar intake","type":"excess"},
+    {"id":"poor_oral_hygiene","name":"Poor oral hygiene","type":"other"},
+    {"id":"protein","name":"Protein deficiency","type":"nutrient"},
+    {"id":"energy","name":"Energy deficiency","type":"nutrient"},
+    {"id":"rickets","name":"Rickets / osteomalacia","type":"condition"},
+    {"id":"beriberi_wet","name":"Wet beriberi","type":"condition"},
+    {"id":"neuropathy","name":"Nutritional neuropathy","type":"condition"}
+  ],
+  "body_areas": [
+    {
+      "id":"general","order":1,"name":"General",
+      "signs":[
+        {"id":"sign_001","sign":"Wasting","deficiency_ids":["marasmus","protein_energy"]},
+        {"id":"sign_002","sign":"Edema","deficiency_ids":["kwashiorkor"]},
+        {"id":"sign_003","sign":"Stunting","deficiency_ids":["protein_energy"]},
+        {"id":"sign_004","sign":"Pallor","deficiency_ids":["anemia"]},
+        {"id":"sign_005","sign":"Fatigue","deficiency_ids":["anemia","protein_energy"]}
+      ]
+    },
+    {
+      "id":"hair","order":2,"name":"Hair",
+      "signs":[
+        {"id":"sign_006","sign":"Thin, sparse, dull, dry hair","deficiency_ids":["protein","energy","zinc","copper"]},
+        {"id":"sign_007","sign":"Hair easily plucked","deficiency_ids":["protein"]},
+        {"id":"sign_008","sign":"Flag sign (alternating color bands)","deficiency_ids":["protein_energy"]}
+      ]
+    },
+    {
+      "id":"face","order":3,"name":"Face",
+      "signs":[
+        {"id":"sign_009","sign":"Moon face","deficiency_ids":["kwashiorkor"]},
+        {"id":"sign_010","sign":"Pale face","deficiency_ids":["iron"]},
+        {"id":"sign_011","sign":"Diffuse pigmentation","deficiency_ids":["niacin"]},
+        {"id":"sign_012","sign":"Nasolabial seborrhea","deficiency_ids":["riboflavin"]}
+      ]
+    },
+    {
+      "id":"eyes","order":4,"name":"Eyes",
+      "signs":[
+        {"id":"sign_013","sign":"Pale conjunctiva","deficiency_ids":["iron"]},
+        {"id":"sign_014","sign":"Bitot's spots","deficiency_ids":["vit_a"]},
+        {"id":"sign_015","sign":"Xerosis","deficiency_ids":["vit_a"]},
+        {"id":"sign_016","sign":"Keratomalacia","deficiency_ids":["vit_a"]},
+        {"id":"sign_017","sign":"Night blindness","deficiency_ids":["vit_a"]},
+        {"id":"sign_018","sign":"Angular palpebritis","deficiency_ids":["riboflavin"]}
+      ]
+    },
+    {
+      "id":"lips","order":5,"name":"Lips",
+      "signs":[
+        {"id":"sign_019","sign":"Angular stomatitis","deficiency_ids":["riboflavin","b6","iron"]}
+      ]
+    }
+  ]
+}

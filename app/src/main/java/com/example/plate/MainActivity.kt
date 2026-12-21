@@ -5,6 +5,7 @@ package com.example.plate
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.plate.data.SignsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,14 +51,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val store = Store(this)
         val local = FoodRepository.loadLocal(this)
-        setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { PlateApp(store, local) } } }
+        val signsViewModel = ViewModelProvider(this)[SignsViewModel::class.java]
+        setContent {
+            MaterialTheme {
+                Surface(Modifier.fillMaxSize()) { PlateApp(store, local, signsViewModel) }
+            }
+        }
     }
 }
 
 private fun Double.fmt(): String = (kotlin.math.round(this * 10) / 10).toString()
 
 @Composable
-fun PlateApp(store: Store, local: List<Food>) {
+fun PlateApp(store: Store, local: List<Food>, signsViewModel: SignsViewModel) {
     var profile by remember { mutableStateOf(store.profile) }
     var conds by remember { mutableStateOf(store.conditions) }
     val log = remember { mutableStateListOf<Food>().apply { addAll(store.log) } }
@@ -145,6 +153,8 @@ fun PlateApp(store: Store, local: List<Food>) {
         itemsIndexed(log) { i, f -> FoodRow(f, conds, "Remove") { log.removeAt(i); persist() } }
         item { TextButton(onClick = { log.clear(); persist() }) { Text("Clear today's log") } }
 
+        item { ClinicalSignsCard(signsViewModel) }
+
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -214,6 +224,79 @@ fun PlateApp(store: Store, local: List<Food>) {
                 "Values are approximate. Targets are for healthy adults 19–50 who are not pregnant or breastfeeding. Not medical advice.",
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 32.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun ClinicalSignsCard(viewModel: SignsViewModel) {
+    val query by viewModel.query.collectAsState()
+    val results by viewModel.results.collectAsState()
+    val pickedIds by viewModel.pickedIds.collectAsState()
+    val pickedSigns by viewModel.pickedSigns.collectAsState()
+    val likelyDeficiencies by viewModel.likelyDeficiencies.collectAsState()
+    val history by viewModel.history.collectAsState()
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Clinical signs (partial list)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Search signs or nutrient names, then select signs for a local assessment. These signs can have many causes and do not diagnose a deficiency. Seek assessment from a qualified health professional.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(
+                value = query,
+                onValueChange = { viewModel.query.value = it },
+                label = { Text("Search signs or nutrient names") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (results.isEmpty()) {
+                Text("No matching signs in the included dataset.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                results.forEach { result ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = result.sign.id in pickedIds,
+                            onCheckedChange = { viewModel.toggle(result.sign.id) },
+                        )
+                        Column {
+                            Text(result.sign.sign)
+                            Text(
+                                result.areaName,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+            if (pickedSigns.isNotEmpty()) {
+                Text(
+                    "${pickedSigns.size} sign(s) selected for this assessment.",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                if (likelyDeficiencies.isNotEmpty()) {
+                    Text(
+                        "Possible associations (not a diagnosis):",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    likelyDeficiencies.forEach { match ->
+                        Text(
+                            "${match.deficiency.name} — associated with ${match.matches} selected sign(s)",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                Button(onClick = { viewModel.submit() }) {
+                    Text("Save assessment on this device")
+                }
+            }
+            if (history.isNotEmpty()) {
+                Text(
+                    "${history.size} assessment(s) saved on this device.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
     }
 }

@@ -11,6 +11,8 @@ Plate is a native Android nutrition tracker built with Kotlin and Jetpack Compos
 - Estimate BMI, daily energy needs and nutrient targets
 - Flag foods based on selected health conditions
 - Compare today's intake with approximate nutrient guidelines
+- Search and select a partial, head-to-toe reference list of clinical signs
+- Save clinical-sign assessment sessions on the device
 
 ## Run with Android Studio
 
@@ -20,6 +22,14 @@ Plate is a native Android nutrition tracker built with Kotlin and Jetpack Compos
 4. Run the `app` configuration on an Android 8.0 (API 26+) phone or emulator.
 
 No API key is required for Open Food Facts search. Internet access is required for online search.
+
+## Clinical signs reference
+
+The clinical-sign browser is a partial subset of the JSON supplied for this project: it currently
+contains General, Hair, Face, Eyes, and the first supplied Lips sign. The omitted body areas and
+signs are not inferred. Signs and nutrient associations are educational references only; they are
+not diagnostic, and selecting signs saves an assessment locally on the device. This assessment
+feature does not upload selections to Supabase.
 
 ## Optional Supabase data collection
 
