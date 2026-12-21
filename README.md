@@ -9,6 +9,7 @@ Plate is a native Android nutrition tracker built with Kotlin and Jetpack Compos
 - Log foods for the current day
 - Persist the profile, conditions and today's log on the device
 - Estimate BMI, daily energy needs and nutrient targets
+- Calculate under-five WHO weight-for-length/height, height-for-age and weight-for-age Z-scores
 - Flag foods based on selected health conditions
 - Compare today's intake with approximate nutrient guidelines
 - Search and select a partial, head-to-toe reference list of clinical signs
@@ -30,6 +31,21 @@ are educational references only; they are not diagnostic, and selecting signs sa
 locally on the device. Existing installations migrate their local reference database to add the
 complete dataset without deleting saved assessment history. This assessment feature does not upload
 selections to Supabase.
+
+## Child growth Z-scores
+
+The child growth calculator is separate from the adult BMI profile and uses the WHO Child Growth
+Standards reference LMS tables for weight-for-age, length/height-for-age, weight-for-length and
+weight-for-height. It reports W/H, H/A and W/A for children aged 0 to under 60 months. Entered age
+in months is converted to WHO reference days at 30.4375 days per month and rounded to the nearest
+day; divide an exact age in days by 30.4375 before entering it. The calculator applies the WHO
+0.7 cm length/height measurement-position adjustment and displays W/H only when the standardized
+measurement is within the reference table's range.
+
+The reference tables are sourced from the World Health Organization's
+[Anthro repository](https://github.com/WorldHealthOrganization/anthro/tree/master/data-raw/growthstandards),
+which identifies them as WHO Child Growth Standards. Child measurements are used only in the
+calculator and are not saved or sent to Supabase. Z-scores are screening references, not diagnoses.
 
 ## Optional Supabase data collection
 

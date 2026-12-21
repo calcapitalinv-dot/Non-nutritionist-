@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.plate.data.SignsViewModel
@@ -346,9 +347,93 @@ fun ProfileCard(profile: Profile?, onSave: (Profile) -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+            ChildGrowthCard()
         }
     }
 }
+
+@Composable
+private fun ChildGrowthCard() {
+    val context = LocalContext.current
+    val calculator = remember(context) { ChildGrowthCalculator(context.applicationContext) }
+    var male by remember { mutableStateOf(true) }
+    var age by remember { mutableStateOf("") }
+    var weight by remember { mutableStateOf("") }
+    var height by remember { mutableStateOf("") }
+    var measuredAsLength by remember { mutableStateOf(true) }
+    var scores by remember { mutableStateOf<ChildGrowthScores?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Child growth Z-scores (under 5)", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "WHO references for weight-for-length/height (W/H), height-for-age (H/A) and weight-for-age (W/A).",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = male,
+                onClick = { male = true; scores = null; message = null },
+                label = { Text("Boy") },
+            )
+            FilterChip(
+                selected = !male,
+                onClick = { male = false; scores = null; message = null },
+                label = { Text("Girl") },
+            )
+        }
+        NumberField("Age (months, 0 to under 60)", age) { age = it; scores = null; message = null }
+        NumberField("Weight (kg)", weight) { weight = it; scores = null; message = null }
+        NumberField("Length / height (cm)", height) { height = it; scores = null; message = null }
+        Text("How was the child measured?", style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = measuredAsLength,
+                onClick = { measuredAsLength = true; scores = null; message = null },
+                label = { Text("Lying down") },
+            )
+            FilterChip(
+                selected = !measuredAsLength,
+                onClick = { measuredAsLength = false; scores = null; message = null },
+                label = { Text("Standing") },
+            )
+        }
+        Text(
+            "Age in months is converted to WHO reference days (30.4375 days per month, rounded to the nearest day). If age is known in days, divide by 30.4375 before entering. WHO applies a 0.7 cm adjustment when measurement position differs from the child's age-based standard.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Button(onClick = {
+            val ageValue = age.toDoubleOrNull()
+            val weightValue = weight.toDoubleOrNull()
+            val heightValue = height.toDoubleOrNull()
+            if (ageValue == null || weightValue == null || heightValue == null ||
+                !ageValue.isFinite() || ageValue !in 0.0..<60.0 ||
+                !weightValue.isFinite() || weightValue <= 0.0 ||
+                !heightValue.isFinite() || heightValue <= 0.0
+            ) {
+                scores = null
+                message = "Enter an age from 0 to under 60 months and positive weight and length/height."
+            } else {
+                scores = calculator.calculate(male, ageValue, weightValue, heightValue, measuredAsLength)
+                message = if (scores == null) "No WHO reference value is available for this age." else null
+            }
+        }) {
+            Text("Calculate Z-scores")
+        }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        scores?.let {
+            Text("W/H: ${it.weightForHeight?.let(::scoreText) ?: "Outside WHO measurement range"}")
+            Text("H/A: ${scoreText(it.heightForAge)}")
+            Text("W/A: ${scoreText(it.weightForAge)}")
+        }
+        Text(
+            "WHO Child Growth Standards (2006). These reference scores are for screening and are not a diagnosis.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+private fun scoreText(score: Double): String = String.format(java.util.Locale.US, "%.2f", score)
 
 @Composable
 fun NumberField(label: String, value: String, onChange: (String) -> Unit) {
