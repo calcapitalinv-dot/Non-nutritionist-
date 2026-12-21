@@ -25,11 +25,11 @@ No API key is required for Open Food Facts search. Internet access is required f
 
 ## Clinical signs reference
 
-The clinical-sign browser is a partial subset of the JSON supplied for this project: it currently
-contains General, Hair, Face, Eyes, and the first supplied Lips sign. The omitted body areas and
-signs are not inferred. Signs and nutrient associations are educational references only; they are
-not diagnostic, and selecting signs saves an assessment locally on the device. This assessment
-feature does not upload selections to Supabase.
+The clinical-sign browser includes 54 signs across 15 body areas. Signs and nutrient associations
+are educational references only; they are not diagnostic, and selecting signs saves an assessment
+locally on the device. Existing installations migrate their local reference database to add the
+complete dataset without deleting saved assessment history. This assessment feature does not upload
+selections to Supabase.
 
 ## Optional Supabase data collection
 

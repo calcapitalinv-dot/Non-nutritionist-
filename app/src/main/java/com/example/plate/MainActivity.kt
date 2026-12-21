@@ -239,7 +239,7 @@ private fun ClinicalSignsCard(viewModel: SignsViewModel) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Clinical signs (partial list)", style = MaterialTheme.typography.titleMedium)
+            Text("Clinical signs (15 body areas)", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Search signs or nutrient names, then select signs for a local assessment. These signs can have many causes and do not diagnose a deficiency. Seek assessment from a qualified health professional.",
                 style = MaterialTheme.typography.bodySmall,
