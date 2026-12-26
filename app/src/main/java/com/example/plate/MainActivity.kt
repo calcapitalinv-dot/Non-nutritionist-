@@ -2,7 +2,10 @@
 
 package com.example.plate
 
+import android.net.Uri
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.ViewModelProvider
@@ -67,6 +70,38 @@ class MainActivity : ComponentActivity() {
 
 private fun Double.fmt(): String = (kotlin.math.round(this * 10) / 10).toString()
 
+private fun csvCell(value: Any?): String {
+    var text = value?.toString() ?: ""
+    val formulaLeading = text.trimStart().firstOrNull()?.let { it == '=' || it == '+' || it == '-' || it == '@' } == true
+    if (value is String && formulaLeading) {
+        text = "'$text"
+    }
+    return "\"${text.replace("\"", "\"\"")}\""
+}
+
+private fun buildCsv(profile: Profile?, conditions: Set<Condition>, foods: List<Food>): String {
+    val header = listOf(
+        "date", "food", "serving", "kcal", "protein_g", "carbs_g", "fat_g", "fibre_g",
+        "iron_mg", "calcium_mg", "vitaminA_ug", "vitaminC_mg", "potassium_mg", "sodium_mg",
+        "sugars_g", "sex", "age", "weight_kg", "height_cm", "bmi", "conditions",
+    )
+    val date = java.time.LocalDate.now().toString()
+    val rows = foods.map { food ->
+        listOf<Any?>(
+            date, food.name, food.serving, food.kcal, food.protein, food.carbs, food.fat, food.fibre,
+            food.ironMg, food.calciumMg, food.vitaminAUg, food.vitaminCMg, food.potassiumMg,
+            food.sodiumMg, food.sugarsG,
+            profile?.let { if (it.male) "male" else "female" },
+            profile?.age, profile?.weightKg, profile?.heightCm,
+            profile?.let { (Nutrition.bmi(it) * 10).roundToInt() / 10.0 },
+            conditions.joinToString("; ") { it.label },
+        )
+    }
+    return (listOf(header) + rows).joinToString("\r\n") { row ->
+        row.joinToString(",") { csvCell(it) }
+    }
+}
+
 @Composable
 fun PlateApp(store: Store, local: List<Food>, signsViewModel: SignsViewModel) {
     var profile by remember { mutableStateOf(store.profile) }
@@ -81,6 +116,22 @@ fun PlateApp(store: Store, local: List<Food>, signsViewModel: SignsViewModel) {
     var uploading by remember { mutableStateOf(false) }
     var uploadMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            exportMessage = try {
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: throw java.io.IOException("Could not open the selected file.")
+                output.bufferedWriter().use { it.write(buildCsv(profile, conds, log.toList())) }
+                "Data exported."
+            } catch (e: java.io.IOException) {
+                "Export failed: ${e.message ?: "try another folder."}"
+            }
+        }
+    }
 
     fun persist() = store.save(profile, conds, log.toList())
 
@@ -149,6 +200,15 @@ fun PlateApp(store: Store, local: List<Food>, signsViewModel: SignsViewModel) {
         if (log.isEmpty()) item { Text("Nothing logged yet. Search for a food and tap Add.") }
         itemsIndexed(log) { i, f -> FoodRow(f, conds, "Remove") { log.removeAt(i); persist() } }
         item { TextButton(onClick = { log.clear(); persist() }) { Text("Clear today's log") } }
+        item {
+            Button(
+                enabled = log.isNotEmpty(),
+                onClick = { exportLauncher.launch("plate-${java.time.LocalDate.now()}.csv") },
+            ) {
+                Text("Export data")
+            }
+            exportMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
 
         item { ClinicalSignsCard(signsViewModel) }
 
@@ -214,7 +274,13 @@ fun PlateApp(store: Store, local: List<Food>, signsViewModel: SignsViewModel) {
         } else {
             val flagged = log.count { Nutrition.flags(it, conds).isNotEmpty() }
             if (conds.isNotEmpty() && log.isNotEmpty()) item { Text("$flagged of ${log.size} logged foods flagged.") }
-            items(Nutrition.targets(p, goal, conds, totals)) { t -> TargetRow(t) }
+            val micronutrients = setOf("Iron", "Calcium", "Vitamin A", "Vitamin C", "Potassium", "Sodium")
+            val (micros, macros) = Nutrition.targets(p, goal, conds, totals)
+                .partition { it.label in micronutrients }
+            item { Text("Energy and macronutrients", style = MaterialTheme.typography.titleSmall) }
+            items(macros) { t -> TargetRow(t) }
+            item { Text("Micronutrients", style = MaterialTheme.typography.titleSmall) }
+            items(micros) { t -> TargetRow(t) }
         }
         item {
             Text(

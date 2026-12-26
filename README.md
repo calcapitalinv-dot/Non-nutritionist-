@@ -7,6 +7,7 @@ Plate is a native Android nutrition tracker built with Kotlin and Jetpack Compos
 - Search 70+ built-in common and Kenyan foods
 - Search packaged foods through Open Food Facts
 - Log foods for the current day
+- Export today's food log, nutrients, and profile context to CSV on the device
 - Persist the profile, conditions and today's log on the device
 - Estimate BMI, daily energy needs and nutrient targets
 - Calculate under-five WHO weight-for-length/height, height-for-age and weight-for-age Z-scores
@@ -58,6 +59,13 @@ heart disease/high cholesterol, chronic kidney disease, iron-deficiency anaemia,
 overweight/obesity affect food alerts and targets. Other entries are saved as health context but do
 not trigger disease-specific nutrition advice. The clinical-sign selector is an encyclopedia
 reference only and does not associate a selected disorder with signs or make a diagnosis.
+
+## Exporting data
+
+Tap **Export data** below today's food log to save a CSV file through Android's document picker.
+The export contains the current day's foods and nutrient amounts, plus saved profile fields and
+selected health conditions. Choose where to save or share the file; it is not uploaded by the app.
+The CSV may include sensitive health information, so store it securely.
 
 ## Optional Supabase data collection
 
